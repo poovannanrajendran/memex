@@ -234,6 +234,7 @@ async function setupSearch(searchElement: Element, currentSlug: FullSlug, data: 
   }
 
   function showSearch(searchTypeNew: SearchType) {
+    void ensureIndex(data)
     searchType = searchTypeNew
     if (sidebar) sidebar.style.zIndex = "1"
     container.classList.add("active")
@@ -437,6 +438,7 @@ async function setupSearch(searchElement: Element, currentSlug: FullSlug, data: 
 
   async function onType(e: HTMLElementEventMap["input"]) {
     if (!searchLayout || !index) return
+    await ensureIndex(data)
     currentSearchTerm = (e.target as HTMLInputElement).value
     searchLayout.classList.toggle("display-results", currentSearchTerm !== "")
     searchType = currentSearchTerm.startsWith("#") ? "tags" : "basic"
@@ -501,7 +503,26 @@ async function setupSearch(searchElement: Element, currentSlug: FullSlug, data: 
   window.addCleanup(() => searchBar.removeEventListener("input", onType))
 
   registerEscapeHandler(container, hideSearch)
-  await fillDocument(data)
+}
+
+/**
+ * Full page text lives in a separate file so it is only downloaded when search is used.
+ * It is merged into the shared content index object (persisting across SPA navigations).
+ */
+let indexReady: Promise<void> | null = null
+function ensureIndex(data: ContentIndex): Promise<void> {
+  if (!indexReady) {
+    indexReady = fetch("/static/searchContent.json")
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}))
+      .then((content: Record<string, string>) => {
+        for (const [slug, fileData] of Object.entries<ContentDetails>(data)) {
+          fileData.content = content[slug] ?? ""
+        }
+      })
+      .then(() => fillDocument(data))
+  }
+  return indexReady
 }
 
 /**

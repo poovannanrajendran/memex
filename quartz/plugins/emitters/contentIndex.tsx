@@ -137,22 +137,29 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
         })
       }
 
-      const fp = joinSegments("static", "contentIndex") as FullSlug
+      // Full page text is only needed by search, so it is emitted separately and fetched
+      // lazily when search is first opened. contentIndex.json (loaded on every page for the
+      // graph/explorer) stays small.
+      const searchContent: Record<string, string> = {}
       const simplifiedIndex = Object.fromEntries(
         Array.from(linkIndex).map(([slug, content]) => {
-          // remove description and from content index as nothing downstream
-          // actually uses it. we only keep it in the index as we need it
-          // for the RSS feed
-          delete content.description
-          delete content.date
-          return [slug, content]
+          searchContent[slug] = content.content
+          const { description: _d, date: _dt, content: _c, richContent: _r, ...slim } = content
+          return [slug, slim]
         }),
       )
 
       yield write({
         ctx,
         content: JSON.stringify(simplifiedIndex),
-        slug: fp,
+        slug: joinSegments("static", "contentIndex") as FullSlug,
+        ext: ".json",
+      })
+
+      yield write({
+        ctx,
+        content: JSON.stringify(searchContent),
+        slug: joinSegments("static", "searchContent") as FullSlug,
         ext: ".json",
       })
     },

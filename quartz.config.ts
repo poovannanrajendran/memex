@@ -15,7 +15,8 @@ const config: QuartzConfig = {
       provider: "plausible",
     },
     locale: "en-GB",
-    baseUrl: "https://memex-poovi.vercel.app",
+    // Quartz prepends https:// itself — host only
+    baseUrl: "memex-poovi.vercel.app",
     ignorePatterns: [
       "private", 
       "templates", 
@@ -63,6 +64,7 @@ const config: QuartzConfig = {
   plugins: {
     transformers: [
       Plugin.FrontMatter(),
+      Plugin.TrimHomepage(),
       Plugin.CreatedModifiedDate({
         priority: ["frontmatter", "filesystem"],
       }),
